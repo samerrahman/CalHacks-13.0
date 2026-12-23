@@ -41,7 +41,7 @@ export function plateTexture(title: string, lines: string[]): CanvasTexture {
 }
 const STEP_SCREENS: Record<string, [string, string]> = {
   wires: ['PATCH THE RELAY', 'MATCH EACH CABLE TO ITS SOCKET'], routing: ['RECONNECT THE CONDUIT', 'ROTATE TILES FROM INLET TO OUTLET'],
-  locate: ['MARK ITS POSITION', 'USE THE SECURITY MONITOR'], pulse: ['MASK YOUR HEARTBEAT', 'TAP IN RHYTHM WITH THE PULSE'], calm: ['LET IT LOSE YOUR TRAIL', 'BREATHE WITH THE RING'],
+  locate: ['MARK ITS POSITION', 'READ THE RADAR ON YOUR RIGHT'], pulse: ['MASK YOUR HEARTBEAT', 'TAP IN RHYTHM WITH THE PULSE'], calm: ['LET IT LOSE YOUR TRAIL', 'BREATHE WITH THE RING'],
 };
 const PROGRESS_UNITS: Record<string, string> = { wires: 'CABLES LINKED', routing: 'CONDUITS JOINED', locate: 'POSITIONS MARKED', pulse: 'BEATS IN RHYTHM', calm: 'CALM SECONDS' };
 export function drawTerminal(display: Display, state: RenderState): void {

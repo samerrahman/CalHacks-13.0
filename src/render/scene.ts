@@ -11,11 +11,15 @@ import { createRemote, type RemoteTarget } from './remote';
 import { BASEMENT_DOOR, buildBasementDoor } from '../cutscene/props/basementDoor';
 export type { RenderState } from './state';
 
+/** Field of view while leaning in to a screen. */
+const INSPECT_FOV = 43;
 export interface SceneView {
   ready: Promise<void>;
   update(state: RenderState, dt: number): void;
   setStation(station: Station, reducedMotion?: boolean): void;
   onInteract(callback: (station: Station) => void): () => void;
+  /** A click on the room, away from the screen being inspected. The terminal's own screen is covered by its UI, so any click that lands here counts. */
+  onLookAway(callback: () => void): () => void;
   /** Clicks on the wall status unit (clock, cells, exposure gauge). */
   onStatus(callback: () => void): () => void;
   /** Hand-held remote: 'remote' with true when the lowered hand is clicked (raise it) and false for a click anywhere else while raised (lower it), 'quiet' on a click of its QUIET button, 'restore' on press (true) and release (false). */
@@ -23,10 +27,10 @@ export interface SceneView {
   /** Emergency lever: 'quiet' when pulled fully down, 'restore' pressed while held fully up and released on let go. */
   onLever(callback: (action: 'quiet' | 'restore', pressed: boolean) => void): () => void;
   dispose(): void;
-  diagnostics: { loadedAssets: string[]; animationClips: string[]; error: string | null; cameraFeed: CameraFeed; silhouetteVisible: boolean; listenerYaw: number; listenerPosition: WorldPosition; hoveredStation: Station | null; anchors: Record<'terminal' | 'quiet' | 'restore', { x: number; y: number } | null> };
+  diagnostics: { loadedAssets: string[]; animationClips: string[]; error: string | null; cameraFeed: CameraFeed; silhouetteVisible: boolean; listenerYaw: number; listenerPosition: WorldPosition; hoveredStation: Station | null; anchors: Record<'terminal' | 'quiet' | 'restore', { x: number; y: number } | null>; /** Page rectangles of the terminal glass and the sonar circle, for UI drawn on them. */ screens: Record<'terminal' | 'cameras', { left: number; top: number; width: number; height: number } | null> };
 }
 export function createScene(container: HTMLElement, onProgress?: (loaded: number, total: number) => void): SceneView {
-  const diagnostics: SceneView['diagnostics'] = { loadedAssets: [], animationClips: [], error: null, cameraFeed: 'A', silhouetteVisible: false, listenerYaw: 0, listenerPosition: [.05, 1.62, .60], hoveredStation: null, anchors: { terminal: null, quiet: null, restore: null } };
+  const diagnostics: SceneView['diagnostics'] = { loadedAssets: [], animationClips: [], error: null, cameraFeed: 'A', silhouetteVisible: false, listenerYaw: 0, listenerPosition: [.05, 1.62, .60], hoveredStation: null, anchors: { terminal: null, quiet: null, restore: null }, screens: { terminal: null, cameras: null } };
   let disposed = false, reducedMotion = false, station: Station = 'terminal';
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x020303); scene.fog = new THREE.FogExp2(0x040504, .065);
   const camera = new THREE.PerspectiveCamera(63, 1, .04, 25); camera.position.set(.05, 1.62, .60); camera.lookAt(STATION_TARGETS.terminal);
@@ -111,6 +115,9 @@ export function createScene(container: HTMLElement, onProgress?: (loaded: number
   // Lever drag: 'down' cuts power (powered), 'up' restores (isolated); progress 0–1 follows the pointer.
   let lever: { mode: 'down' | 'up'; startY: number; progress: number; restoring: boolean } | null = null;
   let remoteOpen = false, holdingRestore = false, yaw = 0, pitch = 0, dragging = false, lastX = 0, lastY = 0, downX = 0, downY = 0, moved = false;
+  // Lean-in framing: the physical screen, its centre and size in metres, how much of the view it fills and where its middle sits.
+  const faces = { terminal: { centre: new THREE.Vector3(), width: .55, height: .28, fill: .64, middle: .42 }, cameras: { centre: new THREE.Vector3(.72, 1.34, -1.698), width: .5632, height: .5632, fill: .62, middle: .44 } }, corner = new THREE.Vector3();
+  const lookAways = new Set<() => void>();
   const interactions = new Set<(station: Station) => void>(), statusClicks = new Set<() => void>(), remoteCallbacks = new Set<(target: RemoteTarget, pressed: boolean) => void>(), leverCallbacks = new Set<(action: 'quiet' | 'restore', pressed: boolean) => void>(), raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
   const seatedPosition = new THREE.Vector3(.05, 1.62, .60), desiredPosition = new THREE.Vector3(), desiredTarget = new THREE.Vector3();
   const aim = camera.clone();
@@ -146,7 +153,10 @@ export function createScene(container: HTMLElement, onProgress?: (loaded: number
     }
     function replaceMaterial(mesh: THREE.Mesh, next: THREE.Material) { orphanMaterials.push(...(Array.isArray(mesh.material) ? mesh.material : [mesh.material])); mesh.material = next; }
     function assign(model: ModelName, node: string, texture: THREE.Texture) { const mesh = models.get(model)!.getObjectByName(node) as THREE.Mesh; if (!mesh?.isMesh) throw new Error(`Missing display ${model}/${node}`); replaceMaterial(mesh, new THREE.MeshBasicMaterial({ map: texture, toneMapped: false })); }
-    assign('terminal', 'terminal_screen', terminalDisplay.texture); assign('proximity_detector', 'proximity_screen', proximityDisplay.texture);
+    assign('terminal', 'terminal_screen', terminalDisplay.texture);
+    const glass = models.get('terminal')!.getObjectByName('terminal_screen')!; glass.updateWorldMatrix(true, false); const glassBox = new THREE.Box3().setFromObject(glass), glassSize = glassBox.getSize(new THREE.Vector3());
+    glassBox.getCenter(faces.terminal.centre).setZ(glassBox.max.z); faces.terminal.width = glassSize.x; faces.terminal.height = glassSize.y;
+    assign('proximity_detector', 'proximity_screen', proximityDisplay.texture);
     // The sonar scope replaces the security monitor and the small wall radar; their models stay loaded but hidden.
     assets.security_monitor.scene.visible = false; assets.proximity_detector.scene.visible = false;
     machineMixer = new THREE.AnimationMixer(assets.machine_rack.scene); mixers.push(machineMixer);
@@ -218,7 +228,7 @@ export function createScene(container: HTMLElement, onProgress?: (loaded: number
     if (holdingRestore) { holdingRestore = false; remoteCallbacks.forEach(callback => callback('restore', false)); return; }
     const clicked = dragging && !moved && event.type === 'pointerup' && Math.hypot(event.clientX - downX, event.clientY - downY) <= 6;
     dragging = false; renderer.domElement.style.cursor = 'grab';
-    if (clicked) { const part = remoteAt(event.clientX, event.clientY); if (part) { if (!remoteOpen) remoteCallbacks.forEach(callback => callback('remote', true)); else if (part === 'quiet') remoteCallbacks.forEach(callback => callback('quiet', true)); return; } if (remoteOpen) { remoteCallbacks.forEach(callback => callback('remote', false)); return; } if (statusAt(event.clientX, event.clientY)) { statusClicks.forEach(callback => callback()); return; } const selected = stationAt(event.clientX, event.clientY); if (selected) interactions.forEach(callback => callback(selected)); }
+    if (clicked) { const part = remoteAt(event.clientX, event.clientY); if (part) { if (!remoteOpen) remoteCallbacks.forEach(callback => callback('remote', true)); else if (part === 'quiet') remoteCallbacks.forEach(callback => callback('quiet', true)); return; } if (remoteOpen) { remoteCallbacks.forEach(callback => callback('remote', false)); return; } if (statusAt(event.clientX, event.clientY)) { statusClicks.forEach(callback => callback()); return; } const selected = stationAt(event.clientX, event.clientY); if (wasInspecting && (selected !== station || station === 'terminal')) lookAways.forEach(callback => callback()); if (selected && !(wasInspecting && selected === station)) interactions.forEach(callback => callback(selected)); }
   }
   // Arrow keys look around like dragging, at a steady rate while held.
   const arrows = new Set<string>(), ARROWS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
@@ -231,6 +241,7 @@ export function createScene(container: HTMLElement, onProgress?: (loaded: number
     ready, diagnostics,
     setStation(next, reduced = false) { reducedMotion = reduced; if (next !== station) { station = next; yaw = 0; pitch = 0; } },
     onInteract(callback) { interactions.add(callback); return () => { interactions.delete(callback); }; },
+    onLookAway(callback) { lookAways.add(callback); return () => { lookAways.delete(callback); }; },
     onStatus(callback) { statusClicks.add(callback); return () => { statusClicks.delete(callback); }; },
     onRemote(callback) { remoteCallbacks.add(callback); return () => { remoteCallbacks.delete(callback); }; },
     onLever(callback) { leverCallbacks.add(callback); return () => { leverCallbacks.delete(callback); }; },
@@ -243,8 +254,11 @@ export function createScene(container: HTMLElement, onProgress?: (loaded: number
         yaw = THREE.MathUtils.clamp(yaw + across * 1.4 * step, -.75, .75); pitch = THREE.MathUtils.clamp(pitch + upward * 1.1 * step, -.48, .45);
       }
       desiredPosition.copy(seatedPosition); desiredTarget.copy(STATION_TARGETS[station]);
-      // On squarer landscape screens the monitor view slides right so the CCTV feed clears the docked panel.
-      if (inspection) { const x = station === 'terminal' ? -.62 : .72 + (camera.aspect >= 1.2 && camera.aspect < 1.5 ? .1 : 0); desiredPosition.set(x, 1.47, -.32); desiredTarget.set(x, 1.33, -1.66); }
+      // Lean in square to the screen until it fills the view, leaving room underneath for captions.
+      if (inspection) {
+        const face = faces[station as 'terminal' | 'cameras'], viewHeight = Math.max(face.height / face.fill, face.width / .94 / camera.aspect), y = face.centre.y - (.5 - face.middle) * viewHeight;
+        desiredPosition.set(face.centre.x, y, face.centre.z + viewHeight / 2 / Math.tan(THREE.MathUtils.degToRad(INSPECT_FOV / 2))); desiredTarget.set(face.centre.x, y, face.centre.z);
+      }
       camera.position.lerp(desiredPosition, reducedMotion ? 1 : 1 - Math.exp(-delta * 5));
       aim.position.copy(camera.position); aim.lookAt(desiredTarget); const angles = new THREE.Euler().setFromQuaternion(aim.quaternion, 'YXZ'); angles.y += yaw; angles.x += pitch;
       const scare = scareStrength(state.time, state.scare, reducedMotion, state.softScares);
@@ -252,7 +266,7 @@ export function createScene(container: HTMLElement, onProgress?: (loaded: number
       camera.quaternion.slerp(new THREE.Quaternion().setFromEuler(angles), reducedMotion ? 1 : 1 - Math.exp(-delta * 9));
       diagnostics.listenerYaw = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ').y;
       diagnostics.listenerPosition = camera.position.toArray() as WorldPosition;
-      const targetFov = inspection ? 43 : station === 'cameras' ? 48 : station === 'equipment' ? 67 : 63; camera.fov += (targetFov - camera.fov) * (reducedMotion ? 1 : 1 - Math.exp(-delta * 8)); camera.updateProjectionMatrix();
+      const targetFov = inspection ? INSPECT_FOV : station === 'cameras' ? 48 : station === 'equipment' ? 67 : 63; camera.fov += (targetFov - camera.fov) * (reducedMotion ? 1 : 1 - Math.exp(-delta * 8)); camera.updateProjectionMatrix();
       remoteOpen = !!state.remote?.open; remote.update(state, delta, reducedMotion, !!inspection);
       const powered = state.power === 'on', light = powered ? 1 : state.power === 'quiet' ? .045 : .012;
       const red = alarmIntensity(state.time, state.alarm, reducedMotion) * (state.softScares ? .7 : 1);
@@ -285,10 +299,14 @@ export function createScene(container: HTMLElement, onProgress?: (loaded: number
       const bounds = renderer.domElement.getBoundingClientRect(); projected.copy(terminalAnchor).project(camera);
       const toScreen = () => projected.z < 1 ? { x: bounds.left + (projected.x + 1) / 2 * bounds.width, y: bounds.top + (1 - projected.y) / 2 * bounds.height } : null;
       diagnostics.anchors.terminal = toScreen();
+      for (const key of ['terminal', 'cameras'] as const) {
+        const face = faces[key], at = (side: number) => { projected.copy(corner.set(face.centre.x + side * face.width / 2, face.centre.y - side * face.height / 2, face.centre.z)).project(camera); return toScreen(); }, first = at(-1), last = at(1);
+        diagnostics.screens[key] = first && last ? { left: first.x, top: first.y, width: last.x - first.x, height: last.y - first.y } : null;
+      }
       for (const key of ['quiet', 'restore'] as const) { remote.anchors(projected, key).project(camera); diagnostics.anchors[key] = inspection ? null : toScreen(); }
     },
     dispose() {
-      if (disposed) return; disposed = true; observer.disconnect(); window.removeEventListener('keydown', arrowDown); window.removeEventListener('keyup', arrowUp); window.removeEventListener('blur', arrowsReleased); interactions.clear(); statusClicks.clear(); remoteCallbacks.clear(); leverCallbacks.clear();
+      if (disposed) return; disposed = true; observer.disconnect(); window.removeEventListener('keydown', arrowDown); window.removeEventListener('keyup', arrowUp); window.removeEventListener('blur', arrowsReleased); interactions.clear(); lookAways.clear(); statusClicks.clear(); remoteCallbacks.clear(); leverCallbacks.clear();
       renderer.domElement.removeEventListener('pointerdown', down); renderer.domElement.removeEventListener('pointermove', move); renderer.domElement.removeEventListener('pointerup', up); renderer.domElement.removeEventListener('pointercancel', up); renderer.domElement.removeEventListener('lostpointercapture', up);
       for (const mixer of mixers) { mixer.stopAllAction(); mixer.uncacheRoot(mixer.getRoot()); }
       disposeObject(scene); disposeObject(cctvScene); new Set(orphanMaterials).forEach(material => material.dispose()); extraTextures.forEach(texture => texture.dispose());

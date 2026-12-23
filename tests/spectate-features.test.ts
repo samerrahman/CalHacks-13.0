@@ -1,3 +1,4 @@
+import { config } from '../src/game/config';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newHighlights, trackHighlights, biggestRise, causeBefore } from '../src/spectate/highlights';
@@ -30,8 +31,8 @@ test('highlights: close calls, a visit to the wall, spikes and the escape, only 
   t = trackHighlights(t.next, trace(27, 9, [...history, quiet, scare]), 99);
   const spike = t.found.find(h => h.kind === 'spike');
   assert.ok(spike && /74 → 99 BPM after a hit on the door/.test(spike.text), spike?.text ?? 'no spike');
-  const won = event('WON', 290);
-  t = trackHighlights(t.next, trace(290, 24, [...history, quiet, scare, won], 'won'), null);
+  const end = config.line.deadlineSeconds - 10, won = event('WON', end);
+  t = trackHighlights(t.next, trace(end, 24, [...history, quiet, scare, won], 'won'), null);
   assert.match(t.found.find(h => h.kind === 'escaped')!.text, /Escaped with 10 s to spare/);
   const restarted = trackHighlights(t.next, trace(1, 18, [event('RUN_STARTED', 0, 'standard')]), null);
   assert.equal(restarted.next.highlights.length, 0, 'a new run starts over');

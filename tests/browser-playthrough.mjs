@@ -14,7 +14,8 @@ try {
   await expect(page.locator('.tutorial-card')).toContainText('Press Q');
   await page.keyboard.press('q');
   await expect(page.locator('.tutorial-card')).toContainText('Listen for receding footsteps');
-  await expect(page.locator('.tutorial-card')).toContainText('Hold F', { timeout: 20000 });
+  await page.getByRole('button', { name: 'I heard it →' }).click();
+  await expect(page.locator('.tutorial-card')).toContainText('Hold F');
   await page.screenshot({ path: 'artifacts/harder-tutorial-quiet.png' });
   await restore(page); await openTerminal(page);
   await expect(page.locator('.tutorial-card')).toContainText('Press R');
@@ -34,7 +35,7 @@ try {
   await expect(result).toContainText('4/4');
   await expect(result).toContainText('Physiological statistics unrecorded.');
   if (evidenceFor(page).ending !== 'Ending') throw Error('The win did not play the ending before the run report');
-  await expect(result).toContainText('The basement door opened just in time.');
+  await expect(result).toContainText('You got through the basement door');
   await page.screenshot({ path: 'artifacts/harder-seed17-win.png' });
   evidence.checks.push('Seed17 won 6 + 8 faults found by ear from the rack key, 6 + 12 cables, a conduit board, growing 3→5 memory + heartbeat mask, three monitor marks, growing 4→6 memory + calm hold, and containment through observed controls');
   evidence.observations = evidenceFor(page); evidence.result = await result.innerText();

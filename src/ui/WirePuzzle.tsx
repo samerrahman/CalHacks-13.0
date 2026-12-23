@@ -60,8 +60,12 @@ export default function WirePuzzle({ wires, connect, coop = false, codes }: { wi
     drag.current = null; setTip(null);
   }
   const dragFrom = selected === null ? undefined : cableAt(selected);
-  return <div className="wire-puzzle">
-    <div className="wire-instructions"><b>PATCH THE RELAY</b><span>{coop ? `Panel ${panel.index + 1}: read each cable symbol to your friend; their manual gives its socket code. Drag, or select a cable, then its socket.` : 'Drag matching symbols together. You can also select a cable, then its socket.'}</span></div>
+  return <><div className="glass-brief">
+      <p>{coop ? `Panel ${panel.index + 1}: read each cable symbol to your friend. Their manual gives its socket code.` : 'Drag each cable to the socket with the same symbol.'}</p>
+      <p className="glass-note">You can also click a cable, then its socket. A wrong link is loud.</p>
+      <div className="task-progress"><span>Panel {panel.index + 1} / {panel.count}</span><span>{linked} / {wires.connections.length} cables linked</span></div>
+    </div>
+    <div className="glass-work wire-puzzle">
     <div className="wire-board" ref={board} onPointerMove={event => {
       if (!drag.current) return;
       if (Math.hypot(event.clientX - drag.current.x, event.clientY - drag.current.y) > 4) drag.current.moved = true;
@@ -79,6 +83,5 @@ export default function WirePuzzle({ wires, connect, coop = false, codes }: { wi
       <div className="wire-column" ref={socketColumn} style={{ gridTemplateRows: `repeat(${panel.size},minmax(0,1fr))` }}>{rows.map(to => { const from = wires.targetOrder[to], label = coop ? socketCode(book ? book[mark(from)]! : mark(to)) : symbols[mark(from)]; return <button key={to} type="button" data-wire-target={to} style={{ '--wire-color': coop ? NEUTRAL : colors[mark(from)] } as CSSProperties}
         aria-label={`Socket ${label}`} disabled={wires.connections.includes(to)} onClick={() => { if (selected !== null) { connect(selected, to); select(null); } }}>{label}<small>{wires.connections.includes(to) ? 'LINKED' : 'SOCKET'}</small></button>; })}</div>
     </div>
-    <div className="task-progress"><span>Panel {panel.index + 1} / {panel.count} · {linked} / {wires.connections.length} cables linked</span><span>WRONG LINK IS LOUD</span></div>
-  </div>;
+  </div></>;
 }

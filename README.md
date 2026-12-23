@@ -11,7 +11,7 @@ Built at CalHacks 13.0 with React, Three.js, Electron, Gemini, ElevenLabs, Presa
 
 ## The game
 
-The containment tube fails, you run for the emergency shelter, and the door seals behind you. A recorded message from the station director explains the rules: the specimen is nearly blind but hears everything. The only way out is the basement, whose door has four locks. Each research protocol on the terminal releases one. You have **five minutes** before the sedative wears off.
+The containment tube fails, you run for the emergency shelter, and the door seals behind you. A recorded message from the station director explains the rules: the specimen is nearly blind but hears everything. The only way out is the basement, whose door has four locks. Each research protocol on the terminal releases one. You have **eight minutes** before the sedative wears off.
 
 - **Everything you do makes noise.** Running machines, wrong answers and the door motor all raise your exposure. There is no alarm and no countdown: you hear its footsteps get louder and quicker, from the direction it is in, and it pounds on the wall when it is there.
 - **Go quiet in time.** Pull the lever (Q) to silence the machines and let it lose interest, then bring the power back (hold F) once the steps fade. You have three isolation cells, and get one back per completed stage. Once it commits at the wall, it is too late.

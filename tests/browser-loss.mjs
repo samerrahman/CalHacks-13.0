@@ -45,6 +45,7 @@ try {
   await expect(page.locator('.sound-caption')).toContainText('Isolation relay disengaged.');
   await expect(page.locator('.jump-scare.breach')).toBeVisible({ timeout: 4000 });
   await page.screenshot({ path: 'artifacts/harder-breach-scare-active.png' });
+  await page.getByRole('dialog', { name: 'Run results' }).getByRole('button', { name: 'View report' }).click({ timeout: 7000 });
   await expect(page.getByRole('heading', { name: 'The shelter fell silent.', exact: true })).toBeVisible({ timeout: 7000 });
   await expect(page.locator('.jump-scare.breach')).toBeVisible(); // it holds on the creature instead of fading out
   const result = page.getByRole('dialog', { name: 'Run results' });

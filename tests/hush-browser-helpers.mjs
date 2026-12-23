@@ -16,7 +16,7 @@ export async function begin(page, { tutorial = false, seed = 17, simulated = fal
   if (simulated) await page.getByLabel('Pulse input', { exact: true }).selectOption('simulated');
   if (simulated && calibrate) {
     // The visible baseline progress disappears only after the simulated
-    // calibration completes. Keep this out of the five-minute game clock.
+    // calibration completes. Keep this out of the eight-minute game clock.
     await expect(page.locator('.sensor-setup progress')).toBeVisible();
     await expect(page.locator('.sensor-setup progress')).toHaveCount(0, { timeout: 45000 });
     evidenceFor(page).calibratedBeforeRun = true;
@@ -30,7 +30,7 @@ export async function begin(page, { tutorial = false, seed = 17, simulated = fal
     evidenceFor(page).cameraPrompt = 'declined';
   }
   await page.getByRole('button', { name: 'Skip cutscene →' }).click();
-  await expect(page.getByRole('button', { name: 'Use terminal' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Look at terminal' })).toBeVisible();
   await expect(page.getByRole('dialog', { name: 'Research terminal' })).toHaveCount(0);
   evidenceFor(page);
 }
@@ -39,11 +39,13 @@ export async function openTerminal(page) {
   // Power can drop between any two actions; bring it back the way a player would, then reopen.
   for (let attempt = 0; attempt < 5; attempt++) {
     if (await dialog.isVisible()) return;
+    // A win or loss can land between two actions; the caller's loop handles the ending and the report.
+    if (await page.getByRole('main', { name: /^Ending/ }).or(page.getByRole('dialog', { name: 'Run results' })).first().isVisible()) return;
     if (await off.isEnabled()) {
       if (/active/.test(await page.locator('[data-tutorial="emergency-quiet"]').getAttribute('class') ?? '')) await endOfIsolation(page);
       else { evidenceFor(page).blackouts++; await restore(page); }
     }
-    await page.getByRole('button', { name: '01 Look at terminal' }).click();
+    await page.getByRole('button', { name: '01 Look at terminal' }).click({ timeout: 2500 }).catch(() => {});
     await page.keyboard.press('e');
     try { await expect(dialog).toBeVisible({ timeout: 2500 }); return; } catch { /* power dropped again; retry */ }
   }
@@ -228,21 +230,34 @@ export async function maskHeartbeat(page) {
   }, { period, taps: need + 2 });
   data.pulsePeriods = [...(data.pulsePeriods ?? []), Math.round(period)]; data.pulseBeatsNeeded = [...(data.pulseBeatsNeeded ?? []), need];
 }
+/** Metres from the shelter to the brightest spot on the drawn radar, or null between sweeps. */
+export async function readRadar(page) {
+  const box = await page.locator('.radar-rings').boundingBox({ timeout: 1500 }).catch(() => null);
+  if (!box) return null;
+  const shot = (await page.screenshot({ clip: box })).toString('base64');
+  return page.evaluate(async data => {
+    const image = await createImageBitmap(new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))])), { width, height } = image, canvas = new OffscreenCanvas(width, height), context = canvas.getContext('2d');
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, width, height).data, half = 5; let best = 0, at = null;
+    for (let y = half; y < height - half; y += 2) for (let x = half; x < width - half; x += 2) {
+      let sum = 0; for (let v = -half; v <= half; v += 2) for (let u = -half; u <= half; u += 2) sum += pixels[((y + v) * width + x + u) * 4 + 1];
+      if (sum > best) { best = sum; at = { x, y }; }
+    }
+    return at && best / 36 > 110 ? Math.hypot(at.x - width / 2, at.y - height / 2) / (width / 2) * 24 : null;
+  }, shot);
+}
 /** Use the security monitor's visible range reading to mark the creature's sector. */
 export async function locateCreature(page) {
   const data = evidenceFor(page);
-  await page.getByRole('button', { name: '02 Look at monitor' }).click(); await page.keyboard.press('e');
+  await page.getByRole('button', { name: '02 Look at radar' }).click(); await page.keyboard.press('e');
   const panel = page.getByTestId('locate-panel');
   while (await panel.count()) {
-    if (await guardDanger(page)) { await page.getByRole('button', { name: '02 Look at monitor' }).click(); await page.keyboard.press('e'); continue; }
+    if (await guardDanger(page)) { await page.getByRole('button', { name: '02 Look at radar' }).click(); await page.keyboard.press('e'); continue; }
     const first = panel.locator('button').first();
     if (await first.isDisabled()) { await page.waitForTimeout(150); continue; }
-    // Read the radar like a player: the contact's distance from the centre gives its band.
-    const dot = page.getByTestId('radar-dot');
-    if (!await dot.count()) { await page.waitForTimeout(150); continue; }
-    const [x, y] = await Promise.all([dot.getAttribute('cx'), dot.getAttribute('cy')]);
-    const reading = Math.hypot(Number(x) - 84, Number(y) - 84) / 74 * 24;
-    if (!Number.isFinite(reading)) { await page.waitForTimeout(150); continue; }
+    // Read the radar like a player: the glowing contact's distance from the centre gives its ring.
+    const reading = await readRadar(page);
+    if (reading === null) { await page.waitForTimeout(150); continue; }
     const key = reading < 7 ? '1' : reading <= 14 ? '2' : reading <= 22 ? '3' : '4';
     await page.keyboard.press(key); data.marks = (data.marks ?? 0) + 1;
     await page.waitForTimeout(250);
@@ -312,6 +327,8 @@ export async function watchSequence(page, { tutorial = false, retry = 0 } = {}) 
 export async function solve(page, { delayStageThree = false } = {}) {
   let delayed = false; const end = Date.now() + 760000; const data = evidenceFor(page);
   while (Date.now() < end) {
+    const report = page.getByRole('dialog', { name: 'Run results' }).getByRole('button', { name: 'View report' });
+    if (await report.isVisible()) { await report.click(); continue; }
     if (await page.getByRole('dialog', { name: 'Run results' }).getByRole('heading', { name: 'You are not alone down here.', exact: true }).isVisible()) return data.stages;
     // A win plays the ending (text cards under reduced motion) before the run report; skip it once seen.
     const ending = page.getByRole('main', { name: /^Ending/ });
