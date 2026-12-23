@@ -157,7 +157,7 @@
       "event": "briefing",
       "priority": 5,
       "maxAgeSeconds": 90,
-      "text": "You have five minutes before the sedative wears off completely. After that, nothing in here will hold it. Four locks. Then you run. Good luck."
+      "text": "You have eight minutes before the sedative wears off completely. After that, nothing in here will hold it. Four locks. Then you run. Good luck."
     },
     {
       "id": "FAULTS_START",

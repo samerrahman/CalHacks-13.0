@@ -60,6 +60,8 @@ body .setup .settings-toggle:first-of-type{margin-top:6vh}
 body .setup .voice-availability{font-family:var(--typed);font-size:10px;letter-spacing:2px;color:#4a4437;margin:6px 0}
 body .setup .setup-settings,body .setup .camera-calibration{text-align:left;font-family:var(--hand);font-size:18px;background:#050404d9;padding:14px}
 body .setup-footer{position:fixed;z-index:8;bottom:26px;left:9vw;right:auto;padding:0;justify-content:flex-start;background:none;border:0;font-family:var(--typed);font-size:11px;letter-spacing:5px;color:#4a4437}
+/* An open panel can reach the bottom of the window, so the footer steps aside. */
+body .setup:has(.setup-settings,.camera-calibration) .setup-footer{display:none}
 @keyframes torch{0%,100%{-webkit-mask-position:18% 72%;mask-position:18% 72%}22%{-webkit-mask-position:38% 58%;mask-position:38% 58%}45%{-webkit-mask-position:62% 64%;mask-position:62% 64%}52%{-webkit-mask-position:66% 62%;mask-position:66% 62%}72%{-webkit-mask-position:92% 50%;mask-position:92% 50%}86%{-webkit-mask-position:55% 80%;mask-position:55% 80%}}
 @keyframes torch-light{0%,100%{background-position:18% 72%}22%{background-position:38% 58%}45%{background-position:62% 64%}52%{background-position:66% 62%}72%{background-position:92% 50%}86%{background-position:55% 80%}}
 @keyframes watcher{0%,17%{opacity:0}23%,26%{opacity:.62}32%,100%{opacity:0}}

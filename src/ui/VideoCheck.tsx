@@ -29,21 +29,21 @@ export default function VideoCheck({sensor,stream,desktop,withFriend=false,devic
    {live&&<svg className="video-check-guide" viewBox="0 0 400 225" aria-hidden="true"><ellipse cx="200" cy="72" rx="36" ry="45"/><path d="M168 117L156 133Q108 139 99 168L88 225M232 117L244 133Q292 139 301 168L312 225"/></svg>}
    <span className="video-check-label">{live?'CAMERA ON · NOT RECORDED':check.simulated?'SIMULATED':'CAMERA OFF'}</span>
   </div>
-  <div className={`video-check-state state-${check.state}`} role="status" aria-live="polite"><b>{browserFriend?'OPTIONAL CAMERA':badge}</b><strong>{browserFriend?'Let your friend see you':calibrating?'Calibrating Presage baseline':check.title}</strong><p>{browserFriend?'Share live video during the run, or continue without a camera.':check.detail}</p>
+  <div className={`video-check-state state-${check.state}`} role="status" aria-live="polite"><b>{browserFriend?'OPTIONAL CAMERA':badge}</b><strong>{browserFriend?'Let your friend see you':calibrating?'Reading your resting pulse':check.title}</strong><p>{browserFriend?'Share live video during the run, or continue without a camera.':check.detail}</p>
    {check.state==='warming'&&!!check.secondsLeft&&<progress aria-label="Pulse warm-up" max={12} value={12-check.secondsLeft}/>}
    {calibrating&&<progress aria-label="Pulse baseline calibration" max={30} value={check.baselineSeconds}/>}
    {check.state==='adjust'&&sensor.diagnostics?.validationHint&&<small>Camera says: {sensor.diagnostics.validationHint}</small>}
   </div>
   {canCapture&&onDevice&&<label className="camera-device">Camera<select aria-label="Camera device" value={deviceId} onChange={e=>onDevice(e.target.value)}><option value="">System default camera</option>{devices.map((d,i)=><option key={d.deviceId||i} value={d.deviceId}>{d.label||`Camera ${i+1}`}</option>)}</select></label>}
-  {sharing&&<fieldset className="video-check-sharing"><legend>Multiplayer & data sharing</legend>
-   <label className="check"><input type="checkbox" checked={cameraWanted} disabled={!withFriend||sensor.source==='simulated'} onChange={e=>sharing.onToggleCamera(e.target.checked)}/> Share live webcam video with friend</label>
-   <label className="check"><input type="checkbox" checked={sharing.vitalsShare} disabled={!sharing.shareTrace&&!withFriend} onChange={e=>sharing.onVitalsConsent(e.target.checked)}/> Share your fear level and vitals with spectators</label>
-   <label className="check"><input type="checkbox" checked={sharing.shareTrace||withFriend} disabled={withFriend} onChange={e=>sharing.onToggleShareTrace(e.target.checked)}/> Share live shelter trace & puzzle manual</label>
-   <p className="small muted">{withFriend?'Playing with a friend always shares the trace and manual.':'Spectators need the trace to follow your run.'} Spectators see one fear level worked out on this device, with your heart rate, breathing rate, strongest expression, blink rate and heart-rate variability under it as whole numbers. No camera frames, waveforms or recordings; video goes only to your friend.</p>
+  {sharing&&<fieldset className="video-check-sharing"><legend>What you share</legend>
+   <label className="check"><input type="checkbox" checked={cameraWanted} disabled={!withFriend||sensor.source==='simulated'} onChange={e=>sharing.onToggleCamera(e.target.checked)}/> Show your friend your webcam</label>
+   <label className="check"><input type="checkbox" checked={sharing.vitalsShare} disabled={!sharing.shareTrace&&!withFriend} onChange={e=>sharing.onVitalsConsent(e.target.checked)}/> Show your fear level and vitals to people watching</label>
+   <label className="check"><input type="checkbox" checked={sharing.shareTrace||withFriend} disabled={withFriend} onChange={e=>sharing.onToggleShareTrace(e.target.checked)}/> Share the run and the puzzle manual</label>
+   <p className="small muted">{withFriend?'Your friend can’t help without the run and the manual, so that box stays on.':'People need this to watch your run.'} If you show your fear level, people watching see one number worked out on this device, with your heart rate, breathing rate, strongest expression, blink rate and heart-rate variability under it. They never see your camera or a recording. Video only goes to your friend.</p>
   </fieldset>}
   <div className="video-check-actions worn-menu">
    {ready&&<button className="primary" autoFocus onClick={onContinue}>Continue →</button>}
-   {!ready&&live&&check.state!=='failed'&&<button className="primary" disabled>{calibrating?`Calibrating Presage (${check.baselineSeconds} / 30s)…`:'Waiting for Presage calibration…'}</button>}
+   {!ready&&live&&check.state!=='failed'&&<button className="primary" disabled>{calibrating?`Reading your resting pulse (${check.baselineSeconds} / 30s)…`:'Finding your pulse…'}</button>}
    {!ready&&check.state==='needs-camera'&&<button className="primary" autoFocus onClick={onEnable}>Turn on camera</button>}
    {!ready&&check.state==='failed'&&<button className="primary" autoFocus onClick={onEnable}>Retry camera</button>}
    {!ready&&check.state==='needs-desktop'&&<><p className="small muted">Camera signal sensing is available in the desktop app.{withFriend?' You can still share live video with your friend in this browser.':''}</p>{withFriend&&<button className="primary" onClick={onContinue}>Continue with live camera →</button>}{new URLSearchParams(location.search).has('debug')&&<button onClick={onSimulated}>Use SIMULATED signals</button>}</>}
