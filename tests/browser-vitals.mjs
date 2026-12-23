@@ -18,15 +18,15 @@ try {
   await expect(page.locator('.fixture-banner')).toContainText('NOT LIVE PRESAGE');
   await expect(page.getByTestId('fixture-state')).toContainText('Synthetic stream: running');
   await expect(page.getByRole('progressbar', { name: 'Pulse baseline calibration' })).toHaveAttribute('value', '29');
-  await expect(page.getByRole('button', { name: 'Start calibrated game →' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Start the game →' })).toHaveCount(0);
   const preview = page.getByLabel('Your local mirrored webcam preview');
   await expect.poll(() => preview.evaluate(video => video.readyState)).toBeGreaterThanOrEqual(2);
   const originalStream = await preview.evaluateHandle(video => video.srcObject);
   await page.getByRole('button', { name: 'Complete 30-second test calibration' }).click();
   await expect(page.getByRole('progressbar', { name: 'Pulse baseline calibration' })).toHaveAttribute('value', '30');
-  await expect(page.getByRole('button', { name: 'Start calibrated game →' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start the game →' })).toBeVisible();
   await page.screenshot({ path: 'artifacts/TEST-FIXTURE-vitals-calibrated.png', fullPage: true });
-  await page.getByRole('button', { name: 'Start calibrated game →' }).click();
+  await page.getByRole('button', { name: 'Start the game →' }).click();
   const corner = page.getByRole('complementary', { name: 'Your camera and heartbeat' });
   await expect(corner).toBeVisible();
   await expect(page.getByTestId('fixture-state')).toContainText('Additional capture starts: 0');

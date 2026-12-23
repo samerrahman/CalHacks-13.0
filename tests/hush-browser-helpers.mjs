@@ -9,7 +9,7 @@ const observations = new WeakMap();
 export function evidenceFor(page) { if (!observations.has(page)) observations.set(page, { defenses: 0, automaticRestores: 0, blackouts: 0, sequenceLengths: [], wireBoards: 0, wireDrags: 0, wireClicks: 0, stages: [], resourceSamples: [] }); return observations.get(page); }
 export async function begin(page, { tutorial = false, seed = 17, simulated = false, calibrate = false } = {}) {
   await page.goto(withDebug(TEST_URL));
-  await expect(page.getByRole('button', { name: 'Begin with guidance' })).toBeEnabled({ timeout: 20000 });
+  await expect(page.getByRole('button', { name: 'Begin with tutorial' })).toBeEnabled({ timeout: 20000 });
   await page.getByRole('button', { name: 'Operator settings' }).click();
   await page.getByLabel('Encounter seed').fill(String(seed));
   await page.getByLabel('Reduced motion', { exact: true }).check();
@@ -21,12 +21,12 @@ export async function begin(page, { tutorial = false, seed = 17, simulated = fal
     await expect(page.locator('.sensor-setup progress')).toHaveCount(0, { timeout: 45000 });
     evidenceFor(page).calibratedBeforeRun = true;
   }
-  await page.getByRole('button', { name: tutorial ? 'Begin with guidance' : 'Skip guidance & start' }).click();
+  await page.getByRole('button', { name: tutorial ? 'Begin with tutorial' : 'Skip tutorial & start' }).click();
   if (!simulated) {
     // A fresh session asks for the camera before the first run; these runs play with neutral physiology.
     const prompt = page.getByRole('dialog', { name: 'Enable your camera' });
-    await expect(prompt.getByRole('button', { name: /Enable camera & set up Presage/ })).toBeVisible();
-    await prompt.getByRole('button', { name: 'I don’t want to turn on my camera' }).click();
+    await expect(prompt.getByRole('button', { name: 'Turn on my camera' })).toBeVisible();
+    await prompt.getByRole('button', { name: 'Play without my camera' }).click();
     evidenceFor(page).cameraPrompt = 'declined';
   }
   await page.getByRole('button', { name: 'Skip cutscene →' }).click();

@@ -38,14 +38,14 @@ try {
   result.qualityAcceptedInGame = /Quality: accepted/.test(qualityText);
   result.baselineReadyInGame = /baseline: 30\/30 usable seconds/.test(qualityText);
   await panel.screenshot({ path: 'docs/qa/lock-in-presage-live.png' });
-  await page.getByRole('button', { name: /Stop capture → neutral play/ }).click();
+  await page.getByRole('button', { name: /Turn off the camera/ }).click();
   await page.getByText('PULSE INPUT OFF · NEUTRAL', { exact: true }).first().waitFor();
   result.captureStoppedThroughUI = true;
   await page.getByRole('button', { name: 'Pause game', exact: true }).click();
   result.status = result.qualityAcceptedInGame && result.baselineReadyInGame ? 'passed' : 'blocked';
   result.reason = result.status === 'passed' ? 'Actual Presage capture, accepted baseline and coarse in-game sensor status passed; no induced physiology or raw report recording' : 'Baseline acquired but no accepted in-game sample at observation';
  } else {
-  await page.getByRole('button', { name: /Stop capture → neutral play/ }).click();
+  await page.getByRole('button', { name: /Turn off the camera/ }).click();
   result.captureStoppedThroughUI = true;
   result.reason ??= 'No complete accepted baseline in bounded 85-second capture window';
  }

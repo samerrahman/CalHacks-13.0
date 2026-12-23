@@ -8,18 +8,17 @@ export default function CameraPrompt({sensor,stream,desktop,deviceId,onDevice,en
  const calibrated=sensor.source==='presage'&&sensor.baselineBpm!==null&&sensor.acceptedSeconds>=30;
  return <div className="modal-shade camera-prompt-shade" onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();onBack()}}}><section className="modal camera-modal camera-prompt" role="dialog" aria-modal="true" aria-label="Enable your camera">
   <button className="text-button" onClick={onBack}>← Back</button>
-  <div className="eyebrow">BEFORE YOU ENTER / PRESAGE PULSE</div>
-  <h2>Please enable your camera.</h2>
-  <p className="camera-prompt-why">HUSH uses Presage to read your heartbeat and breathing from your webcam. We set up your pulse baseline before the shelter seals: a racing heart bleeds into the heartbeat mask, and a steady one helps you hold calm.</p>
+  <h2>It can hear your heart.</h2>
+  <p className="camera-prompt-why">With your camera on, HUSH reads your pulse and breathing using Presage. Panic makes the heartbeat and breathing puzzles harder. Staying calm helps you lose it. First it needs about 45 seconds to learn your resting pulse.</p>
   {!enabled&&<><div className="setup-actions camera-prompt-actions">
-   <button className="primary" autoFocus={canCapture} disabled={!canCapture} onClick={onEnable}>Enable camera & set up Presage <span>↗</span></button>
-   <button className="camera-decline" autoFocus={!canCapture} onClick={onDecline}>I don’t want to turn on my camera</button>
+   <button className="primary" autoFocus={canCapture} disabled={!canCapture} onClick={onEnable}>Turn on my camera</button>
+   <button className="camera-decline" autoFocus={!canCapture} onClick={onDecline}>Play without my camera</button>
   </div>
-  {!canCapture&&<p className="small camera-prompt-note">Camera pulse sensing needs a browser with webcam support or the desktop app (npm run desktop).</p>}
-  <p className="small muted">Your run report charts your pulse and breathing against the scares. Everything stays on this computer, frames are never recorded, and you can stop the camera any time from the ◎ button in game.</p></>}
+  {!canCapture&&<p className="small camera-prompt-note">This browser can’t use a webcam, so you’ll play without one.</p>}
+  <p className="small muted">No video is recorded, and none leaves this computer unless you choose to share it with a friend. When the run ends you can see your pulse and breathing charted against the scares. The ◎ button turns the camera off at any time.</p></>}
   {enabled&&<><div className="setup-actions camera-prompt-actions split">
-    <button className="primary" disabled={!calibrated} onClick={onStart}>{calibrated?'Start calibrated game →':`Calibrating Presage (${Math.floor(sensor.acceptedSeconds)} / 30s)…`}</button>
-    <button className="camera-decline" onClick={onDecline}>I don’t want to set up Presage</button>
+    <button className="primary" disabled={!calibrated} onClick={onStart}>{calibrated?'Start the game →':`Reading your resting pulse (${Math.floor(sensor.acceptedSeconds)} / 30s)…`}</button>
+    <button className="camera-decline" onClick={onDecline}>Play without my camera</button>
    </div>
    <CameraPanel sensor={sensor} stream={stream} desktop={canCapture} deviceId={deviceId} onDevice={onDevice} onStart={onEnable} onStop={onStop} onReadyStart={onStart}/></>}
  </section></div>;

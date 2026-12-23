@@ -26,13 +26,13 @@ try {
  await page.getByRole('button', { name: /Camera & pulse setup/ }).click();
  const cameraPanel = page.getByRole('region', { name: 'Personal camera and pulse calibration' });
  await cameraPanel.getByText('Camera off', { exact: true }).waitFor();
- result.desktopCameraPanelVerified = await cameraPanel.getByRole('button', { name: 'Enable camera & calibrate' }).isEnabled();
+ result.desktopCameraPanelVerified = await cameraPanel.getByRole('button', { name: 'Turn on my camera' }).isEnabled();
  result.cameraPreviewStreamAttached = await cameraPanel.locator('video').evaluate(video => video.srcObject !== null);
  if (!result.desktopCameraPanelVerified || result.cameraPreviewStreamAttached) throw new Error('Desktop camera setup state incorrect');
  await cameraPanel.screenshot({ path: 'docs/qa/lock-in-electron-camera-off.png' });
  await page.getByRole('button', { name: /Camera & pulse setup/ }).click();
  await page.getByRole('button', { name: /Operator settings/ }).click();
- await page.getByLabel('Share sanitized game events with a judge screen').check();
+ await page.getByLabel('Let people with your link watch this run').check();
  await page.getByRole('button', { name: /Skip guidance & start/ }).click();
  await page.getByRole('button', { name: /Skip cutscene/ }).click();
  await page.keyboard.press('e');
